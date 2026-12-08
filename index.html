@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TypeFlow — Typing Speed &amp; Accuracy Test</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="app-container">
+    <!-- Header & Test Mode Selector -->
+    <header class="header">
+      <div class="logo">
+        <span class="logo-dot" aria-hidden="true"></span>
+        <span>typeflow</span>
+      </div>
+
+      <div class="mode-selector" role="group" aria-label="Test duration">
+        <span class="mode-label">time</span>
+        <button class="mode-btn" data-time="15">15s</button>
+        <button class="mode-btn active" data-time="30">30s</button>
+        <button class="mode-btn" data-time="60">60s</button>
+      </div>
+    </header>
+
+    <!-- Live Stats Bar -->
+    <section class="stats-bar" id="stats-bar" aria-live="polite">
+      <div class="stat-item">
+        <span class="stat-label">time</span>
+        <span class="stat-value" id="timer-display">30s</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">wpm</span>
+        <span class="stat-value" id="wpm-display">0</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">accuracy</span>
+        <span class="stat-value" id="accuracy-display">100%</span>
+      </div>
+    </section>
+
+    <!-- Typing Passage Card -->
+    <section class="typing-area" id="typing-area">
+      <div class="progress-track" aria-hidden="true">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+
+      <input
+        type="text"
+        id="typing-input"
+        class="hidden-input"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        spellcheck="false"
+        aria-label="Type the passage shown on screen"
+      />
+      <div class="passage" id="passage"></div>
+      <p class="focus-hint" id="focus-hint">Click or tap inside the card to resume typing</p>
+    </section>
+
+    <!-- Final Results Screen -->
+    <section class="results-screen" id="results-screen" aria-live="polite">
+      <h2 class="results-title">Session Summary</h2>
+      <div class="results-grid">
+        <div class="result-card">
+          <span class="result-label">wpm</span>
+          <span class="result-value" id="final-wpm">0</span>
+        </div>
+        <div class="result-card">
+          <span class="result-label">accuracy</span>
+          <span class="result-value" id="final-accuracy">0%</span>
+        </div>
+        <div class="result-card">
+          <span class="result-label">correct / wrong</span>
+          <div class="char-breakdown">
+            <span class="count-correct" id="final-correct">0</span>
+            <span class="count-divider">/</span>
+            <span class="count-incorrect" id="final-incorrect">0</span>
+          </div>
+        </div>
+        <div class="result-card">
+          <span class="result-label">total time</span>
+          <span class="result-value secondary" id="final-time">0s</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Restart Button & Keyboard Shortcut -->
+    <footer class="controls">
+      <button class="restart-btn" id="restart-btn">Restart Test</button>
+      <p class="shortcut-hint">
+        press <span class="key-badge">tab</span> to restart with new words
+      </p>
+    </footer>
+  </main>
+
+  <script>
+    /* =========================================
+       1. Word Bank & Configuration
+       ========================================= */
+    const PASSAGE_WORD_COUNT = 30;
+
+    const COMMON_WORDS = [
+      "the", "be", "to", "of", "and", "in", "that", "have", "it", "for",
+      "not", "on", "with", "as", "you", "do", "at", "this", "but", "by",
+      "from", "they", "we", "say", "or", "an", "will", "my", "one", "all",
+      "would", "there", "their", "what", "so", "up", "out", "if", "about", "who",
+      "get", "which", "go", "me", "when", "make", "can", "like", "time", "no",
+      "just", "know", "take", "people", "into", "year", "your", "good", "some", "could",
+      "them", "see", "other", "than", "then", "now", "look", "only", "come", "over",
+      "think", "also", "back", "after", "use", "two", "how", "our", "work", "first",
+      "well", "way", "even", "new", "want", "because", "any", "these", "give", "day",
+      "most", "world", "hand", "part", "place", "keep", "play", "move", "live", "home",
+      "read", "write", "learn", "light", "sound", "small", "large", "great", "still", "found",
+      "every", "never", "under", "water", "story", "night", "point", "might", "while", "today"
+    ];
+
+    /* =========================================
+       2. DOM Element References
+       ========================================= */
+    const passageEl = document.getElementById("passage");
+    const typingAreaEl = document.getElementById("typing-area");
+    const typingInputEl = document.getElementById("typing-input");
+    const focusHintEl = document.getElementById("focus-hint");
+    const progressFillEl = document.getElementById("progress-fill");
+
+    const statsBarEl = document.getElementById("stats-bar");
+    const timerDisplayEl = document.getElementById("timer-display");
+    const wpmDisplayEl = document.getElementById("wpm-display");
+    const accuracyDisplayEl = document.getElementById("accuracy-display");
+
+    const resultsScreenEl = document.getElementById("results-screen");
+    const finalWpmEl = document.getElementById("final-wpm");
+    const finalAccuracyEl = document.getElementById("final-accuracy");
+    const finalCorrectEl = document.getElementById("final-correct");
+    const finalIncorrectEl = document.getElementById("final-incorrect");
+    const finalTimeEl = document.getElementById("final-time");
+
+    const restartBtnEl = document.getElementById("restart-btn");
+    const modeButtons = document.querySelectorAll(".mode-btn");
+
+    /* =========================================
+       3. State Variables
+       ========================================= */
+    let selectedDuration = 30;
+    let timeRemaining = selectedDuration;
+    let targetText = "";
+    let charElements = [];
+
+    let timerInterval = null;
+    let startTime = null;
+    let isTestRunning = false;
+    let isTestFinished = false;
+    let caretIdleTimeout = null;
+
+    /* =========================================
+       4. Passage Generation & Rendering
+       ========================================= */
+    function generateWords(count) {
+      const words = [];
+      let previousWord = "";
+
+      for (let i = 0; i < count; i++) {
+        let randomWord = COMMON_WORDS[Math.floor(Math.random() * COMMON_WORDS.length)];
+        // Avoid repeating the same word twice in a row
+        while (randomWord === previousWord) {
+          randomWord = COMMON_WORDS[Math.floor(Math.random() * COMMON_WORDS.length)];
+        }
+        words.push(randomWord);
+        previousWord = randomWord;
+      }
+
+      return words;
+    }
+
+    function renderPassage(words) {
+      passageEl.innerHTML = "";
+      charElements = [];
+      targetText = words.join(" ");
+
+      words.forEach((word, wordIndex) => {
+        const wordSpan = document.createElement("span");
+        wordSpan.className = "word";
+
+        // Create a span for each letter in the word
+        for (const letter of word) {
+          const charSpan = document.createElement("span");
+          charSpan.className = "char";
+          charSpan.textContent = letter;
+          wordSpan.appendChild(charSpan);
+          charElements.push(charSpan);
+        }
+
+        // Add a space span after every word except the last one
+        if (wordIndex < words.length - 1) {
+          const spaceSpan = document.createElement("span");
+          spaceSpan.className = "char space";
+          spaceSpan.innerHTML = "&nbsp;";
+          wordSpan.appendChild(spaceSpan);
+          charElements.push(spaceSpan);
+        }
+
+        passageEl.appendChild(wordSpan);
+      });
+
+      // Place the caret on the very first character
+      if (charElements.length > 0) {
+        charElements[0].classList.add("current");
+      }
+    }
+
+    /* =========================================
+       5. Timer & Live Stats Logic
+       ========================================= */
+    function startTimer() {
+      isTestRunning = true;
+      startTime = Date.now();
+
+      timerInterval = setInterval(() => {
+        const elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+        timeRemaining = Math.max(0, selectedDuration - elapsedSeconds);
+        timerDisplayEl.textContent = `${timeRemaining}s`;
+
+        updateLiveStats();
+
+        if (timeRemaining <= 0) {
+          finishTest();
+        }
+      }, 200);
+    }
+
+    function calculateResults() {
+      const typedText = typingInputEl.value;
+      let correctChars = 0;
+      let incorrectChars = 0;
+
+      for (let i = 0; i < typedText.length; i++) {
+        if (typedText[i] === targetText[i]) {
+          correctChars++;
+        } else {
+          incorrectChars++;
+        }
+      }
+
+      const accuracy = typedText.length > 0
+        ? Math.round((correctChars / typedText.length) * 100)
+        : 100;
+
+      const elapsedSeconds = startTime
+        ? Math.min(selectedDuration, (Date.now() - startTime) / 1000)
+        : 0;
+
+      // Use at least 1 second during live typing so WPM doesn't spike unrealistically on key 1
+      const safeMinutes = Math.max(elapsedSeconds, 1) / 60;
+      const wpm = startTime ? Math.round((correctChars / 5) / safeMinutes) : 0;
+
+      return {
+        correctChars,
+        incorrectChars,
+        accuracy,
+        wpm,
+        elapsedSeconds
+      };
+    }
+
+    function updateLiveStats() {
+      const stats = calculateResults();
+      wpmDisplayEl.textContent = stats.wpm;
+      accuracyDisplayEl.textContent = `${stats.accuracy}%`;
+    }
+
+    /* =========================================
+       6. Typing Input & Highlighting Logic
+       ========================================= */
+    function handleTyping() {
+      if (isTestFinished) return;
+
+      // Prevent typing past the end of the passage
+      if (typingInputEl.value.length > targetText.length) {
+        typingInputEl.value = typingInputEl.value.slice(0, targetText.length);
+      }
+
+      const typedText = typingInputEl.value;
+
+      // Start the timer automatically on the very first character typed
+      if (!isTestRunning && typedText.length > 0) {
+        startTimer();
+      }
+
+      // Pause caret blinking briefly while actively typing
+      typingAreaEl.classList.add("is-typing");
+      clearTimeout(caretIdleTimeout);
+      caretIdleTimeout = setTimeout(() => {
+        typingAreaEl.classList.remove("is-typing");
+      }, 500);
+
+      // Update each character's visual state (correct, incorrect, or untyped)
+      charElements.forEach((charSpan, index) => {
+        charSpan.classList.remove("correct", "incorrect", "current");
+
+        if (index < typedText.length) {
+          if (typedText[index] === targetText[index]) {
+            charSpan.classList.add("correct");
+          } else {
+            charSpan.classList.add("incorrect");
+          }
+        }
+      });
+
+      // Move the visible caret to the next untyped character
+      if (typedText.length < charElements.length) {
+        charElements[typedText.length].classList.add("current");
+      }
+
+      // Update the top progress bar
+      const progressPercent = targetText.length > 0
+        ? (typedText.length / targetText.length) * 100
+        : 0;
+      progressFillEl.style.width = `${progressPercent}%`;
+
+      updateLiveStats();
+
+      // Finish immediately when the user reaches the end of the passage
+      if (typedText.length === targetText.length) {
+        finishTest();
+      }
+    }
+
+    /* =========================================
+       7. Finish & Restart Test Controls
+       ========================================= */
+    function finishTest() {
+      if (isTestFinished) return;
+
+      isTestRunning = false;
+      isTestFinished = true;
+      clearInterval(timerInterval);
+      clearTimeout(caretIdleTimeout);
+      typingAreaEl.classList.remove("is-typing");
+
+      const stats = calculateResults();
+      const formattedTime = Number.isInteger(stats.elapsedSeconds)
+        ? `${stats.elapsedSeconds}s`
+        : `${stats.elapsedSeconds.toFixed(1)}s`;
+
+      // Populate results screen
+      finalWpmEl.textContent = stats.wpm;
+      finalAccuracyEl.textContent = `${stats.accuracy}%`;
+      finalCorrectEl.textContent = stats.correctChars;
+      finalIncorrectEl.textContent = stats.incorrectChars;
+      finalTimeEl.textContent = formattedTime;
+
+      // Hide typing view and show results
+      statsBarEl.style.display = "none";
+      typingAreaEl.style.display = "none";
+      resultsScreenEl.classList.add("visible");
+    }
+
+    function restartTest() {
+      clearInterval(timerInterval);
+      clearTimeout(caretIdleTimeout);
+
+      isTestRunning = false;
+      isTestFinished = false;
+      startTime = null;
+      timeRemaining = selectedDuration;
+
+      // Reset input and UI displays
+      typingInputEl.value = "";
+      timerDisplayEl.textContent = `${selectedDuration}s`;
+      wpmDisplayEl.textContent = "0";
+      accuracyDisplayEl.textContent = "100%";
+      progressFillEl.style.width = "0%";
+
+      // Restore typing view and hide results
+      resultsScreenEl.classList.remove("visible");
+      statsBarEl.style.display = "grid";
+      typingAreaEl.style.display = "block";
+      typingAreaEl.classList.remove("is-typing");
+
+      // Generate and display a fresh 30-word passage
+      const words = generateWords(PASSAGE_WORD_COUNT);
+      renderPassage(words);
+      focusInput();
+    }
+
+    function focusInput() {
+      if (!isTestFinished) {
+        typingInputEl.focus();
+      }
+    }
+
+    /* =========================================
+       8. Event Listeners & Initialization
+       ========================================= */
+    typingInputEl.addEventListener("input", handleTyping);
+
+    // Clicking or tapping anywhere on the card focuses the hidden input
+    typingAreaEl.addEventListener("click", focusInput);
+
+    // Show a subtle hint if the input loses focus before the test finishes
+    typingInputEl.addEventListener("blur", () => {
+      if (!isTestFinished) {
+        focusHintEl.classList.add("visible");
+      }
+    });
+
+    typingInputEl.addEventListener("focus", () => {
+      focusHintEl.classList.remove("visible");
+    });
+
+    // Mode selection (15s, 30s, 60s)
+    modeButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        modeButtons.forEach((btn) => btn.classList.remove("active"));
+        button.classList.add("active");
+        selectedDuration = Number(button.dataset.time);
+        button.blur();
+        restartTest();
+      });
+    });
+
+    // Restart button
+    restartBtnEl.addEventListener("click", () => {
+      restartBtnEl.blur();
+      restartTest();
+    });
+
+    // Tab key restarts the test; regular keys auto-focus the typing input
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Tab") {
+        event.preventDefault();
+        restartTest();
+        return;
+      }
+
+      const isPrintableKey = event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
+      if (isPrintableKey && !isTestFinished && document.activeElement !== typingInputEl) {
+        focusInput();
+      }
+    });
+
+    // Prevent pasting or moving the input cursor out of sync with the passage
+    typingInputEl.addEventListener("paste", (event) => {
+      event.preventDefault();
+    });
+
+    typingInputEl.addEventListener("keydown", (event) => {
+      const navKeys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"];
+      if (navKeys.includes(event.key)) {
+        event.preventDefault();
+      }
+    });
+
+    // Initialize the first test on page load
+    restartTest();
+  </script>
+</body>
+</html>

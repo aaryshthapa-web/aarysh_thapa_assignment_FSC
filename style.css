@@ -1,0 +1,443 @@
+/* =========================================
+   1. Color Variables & Base Reset
+   ========================================= */
+:root {
+  --bg-color: #0b1120;
+  --bg-glow: radial-gradient(circle at 50% 15%, rgba(45, 212, 191, 0.08), transparent 55%);
+  --card-bg: #131c31;
+  --card-border: #1e293b;
+  --surface-color: #0f172a;
+  --text-main: #cbd5e1;
+  --text-correct: #f8fafc;
+  --text-dim: #64748b;
+  --accent: #2dd4bf;
+  --accent-soft: rgba(45, 212, 191, 0.14);
+  --error: #fb7185;
+  --error-bg: rgba(251, 113, 133, 0.22);
+  --font-mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', 'Consolas', 'Courier New', monospace;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: var(--bg-color);
+  background-image: var(--bg-glow);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem 1.25rem;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* =========================================
+   2. Main Layout Container
+   ========================================= */
+.app-container {
+  width: 100%;
+  max-width: 840px;
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+}
+
+/* =========================================
+   3. Header & Mode Selector Styles
+   ========================================= */
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.logo {
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text-correct);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.logo-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: var(--accent);
+  box-shadow: 0 0 10px rgba(45, 212, 191, 0.7);
+}
+
+.mode-selector {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  background-color: var(--card-bg);
+  border: 1px solid var(--card-border);
+  padding: 0.3rem;
+  border-radius: 999px;
+}
+
+.mode-label {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  padding: 0 0.5rem 0 0.65rem;
+}
+
+.mode-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.mode-btn:hover {
+  color: var(--text-correct);
+}
+
+.mode-btn.active {
+  color: var(--accent);
+  background-color: var(--accent-soft);
+  border-color: rgba(45, 212, 191, 0.35);
+  font-weight: 600;
+}
+
+/* =========================================
+   4. Live Stats Bar Styles
+   ========================================= */
+.stats-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.stat-item {
+  background-color: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  padding: 0.9rem 1.15rem;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.stat-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+}
+
+.stat-value {
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--accent);
+  transition: color 0.15s ease;
+}
+
+/* =========================================
+   5. Typing Card & Character Highlighting
+   ========================================= */
+.typing-area {
+  position: relative;
+  background-color: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 16px;
+  padding: 2rem 2.25rem 1.85rem;
+  cursor: text;
+  user-select: none;
+  overflow: hidden;
+  box-shadow: 0 20px 45px -24px rgba(0, 0, 0, 0.7);
+  transition: border-color 0.2s ease;
+}
+
+.typing-area:focus-within {
+  border-color: rgba(45, 212, 191, 0.4);
+}
+
+/* Subtle progress bar along the top edge of the card */
+.progress-track {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background-color: var(--surface-color);
+}
+
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  background-color: var(--accent);
+  transition: width 0.12s ease;
+}
+
+/* Visually hidden input to capture keyboard & mobile typing */
+.hidden-input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+  font-size: 16px;
+  top: 0;
+  left: 0;
+}
+
+.passage {
+  display: flex;
+  flex-wrap: wrap;
+  font-size: clamp(1.1rem, 2.3vw, 1.38rem);
+  line-height: 2;
+  color: var(--text-dim);
+  transition: opacity 0.2s ease;
+}
+
+.word {
+  display: inline-flex;
+  white-space: nowrap;
+}
+
+.char {
+  position: relative;
+  border-radius: 3px;
+  transition: color 0.08s ease, background-color 0.08s ease;
+}
+
+.char.correct {
+  color: var(--text-correct);
+}
+
+.char.incorrect {
+  color: var(--error);
+}
+
+/* Make wrong spaces clearly visible */
+.char.space.incorrect {
+  background-color: var(--error-bg);
+}
+
+/* Teal underline + subtle highlight caret on the current character */
+.char.current {
+  background-color: var(--accent-soft);
+  color: var(--text-main);
+}
+
+.char.current::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0.18em;
+  height: 2.5px;
+  background-color: var(--accent);
+  border-radius: 2px;
+  box-shadow: 0 0 8px rgba(45, 212, 191, 0.65);
+  animation: caret-blink 1s ease-in-out infinite;
+}
+
+.typing-area.is-typing .char.current::after {
+  animation: none;
+  opacity: 1;
+}
+
+@keyframes caret-blink {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.15;
+  }
+}
+
+.focus-hint {
+  margin-top: 1.1rem;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  text-align: center;
+}
+
+.focus-hint.visible {
+  opacity: 1;
+}
+
+/* =========================================
+   6. Results Screen Styles
+   ========================================= */
+.results-screen {
+  display: none;
+  background-color: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-top: 3px solid var(--accent);
+  border-radius: 16px;
+  padding: 2rem 2.25rem;
+  box-shadow: 0 20px 45px -24px rgba(0, 0, 0, 0.7);
+  animation: fade-in 0.25s ease;
+}
+
+.results-screen.visible {
+  display: block;
+}
+
+.results-title {
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+  margin-bottom: 1.5rem;
+}
+
+.results-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1rem;
+}
+
+.result-card {
+  background-color: var(--surface-color);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  padding: 1.1rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.result-label {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+}
+
+.result-value {
+  font-size: 1.9rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.result-value.secondary {
+  color: var(--text-correct);
+  font-size: 1.5rem;
+}
+
+.char-breakdown {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.45rem;
+  font-weight: 700;
+}
+
+.count-correct {
+  color: var(--text-correct);
+}
+
+.count-divider {
+  color: var(--text-dim);
+}
+
+.count-incorrect {
+  color: var(--error);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* =========================================
+   7. Controls & Footer Hint Styles
+   ========================================= */
+.controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+  margin-top: 0.25rem;
+}
+
+.restart-btn {
+  background-color: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid rgba(45, 212, 191, 0.35);
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  font-weight: 600;
+  padding: 0.7rem 1.6rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.restart-btn:hover {
+  background-color: rgba(45, 212, 191, 0.22);
+  box-shadow: 0 0 18px -6px rgba(45, 212, 191, 0.55);
+}
+
+.restart-btn:active {
+  transform: scale(0.97);
+}
+
+.shortcut-hint {
+  font-size: 0.78rem;
+  color: var(--text-dim);
+}
+
+.key-badge {
+  background-color: var(--card-bg);
+  border: 1px solid var(--card-border);
+  color: var(--text-main);
+  padding: 0.15rem 0.48rem;
+  border-radius: 5px;
+  font-size: 0.74rem;
+}
+
+/* =========================================
+   8. Responsive Tweaks for Mobile Screens
+   ========================================= */
+@media (max-width: 640px) {
+  body {
+    padding: 1.25rem 1rem;
+  }
+
+  .stats-bar {
+    grid-template-columns: 1fr;
+    gap: 0.65rem;
+  }
+
+  .stat-item {
+    padding: 0.7rem 1rem;
+  }
+
+  .stat-value {
+    font-size: 1.2rem;
+  }
+
+  .typing-area,
+  .results-screen {
+    padding: 1.5rem 1.25rem;
+  }
+}
